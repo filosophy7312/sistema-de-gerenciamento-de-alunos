@@ -100,7 +100,7 @@ SELECT id, enrollment, class_name, status FROM students ORDER BY id;
 
 ## Demonstração
 
-[Assistir ao vídeo demonstrativo do Caderno (MP4)](https://o6wufgwvdih1mch1.public.blob.vercel-storage.com/public/Caderno%20%5B2AB6E44%5D.mp4)
+https://github.com/user-attachments/assets/53b4e627-ea63-4d67-bf1a-3ecc6c9987dd
 
 <details>
 <summary>Roteiro para reproduzir o CRUD</summary>
