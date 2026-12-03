@@ -8,6 +8,7 @@ use Caderno\Domain\EnrollmentAlreadyExists;
 use Caderno\Domain\Student;
 use Caderno\Domain\StudentNotFound;
 use Caderno\Domain\StudentRepository;
+use RuntimeException;
 
 final readonly class StudentService
 {
@@ -30,10 +31,37 @@ final readonly class StudentService
         return $this->repository->find($id) ?? throw new StudentNotFound();
     }
 
-    public function save(array $values, ?int $id): void
+    public function register(array $values, string $requestKey): string
+    {
+        $this->validate($values);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $enrollment = 'ALU-' . strtoupper(bin2hex(random_bytes(8)));
+            $student = $this->student($values, $enrollment);
+            try {
+                return $this->repository->create($student, $requestKey);
+            } catch (EnrollmentAlreadyExists) {
+                // O banco garante a unicidade mesmo quando dois cadastros ocorrem juntos.
+            }
+        }
+
+        throw new RuntimeException('Não foi possível gerar uma matrícula disponível.');
+    }
+
+    public function update(Student $student, array $values): void
+    {
+        $this->validate($values);
+        $this->repository->update($this->student($values, $student->enrollment, $student->id));
+    }
+
+    private function student(array $values, string $enrollment, ?int $id = null): Student
+    {
+        return new Student($id, $values['name'], $enrollment, $values['email'], $values['class_name'], $values['status']);
+    }
+
+    private function validate(array $values): void
     {
         $name = $values['name'];
-        $enrollment = $values['enrollment'];
         $email = $values['email'];
         $className = $values['class_name'];
         $status = $values['status'];
@@ -42,11 +70,10 @@ final readonly class StudentService
         if (!preg_match('/\A(?=.{2,120}\z).*\p{L}.*\z/u', $name)) {
             $errors['name'] = 'Informe um nome de 2 a 120 caracteres.';
         }
-        if (!preg_match('/\A[A-Za-z0-9-]{3,24}\z/', $enrollment)) {
-            $errors['enrollment'] = 'Use de 3 a 24 letras, números ou hífens.';
-        }
-        if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['email'] = 'Informe um e-mail válido.';
+        if ($email === '') {
+            $errors['email'] = 'Informe o e-mail do aluno.';
+        } elseif (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Informe um e-mail válido, como aluno@exemplo.com.';
         }
         if (!preg_match('/\A.{1,60}\z/u', $className)) {
             $errors['class_name'] = 'Informe a turma com até 60 caracteres.';
@@ -56,14 +83,6 @@ final readonly class StudentService
         }
         if ($errors !== []) {
             throw new InvalidStudent($errors);
-        }
-
-        $student = new Student($id, $name, strtoupper($enrollment), $email, $className, $status);
-
-        try {
-            $this->repository->save($student);
-        } catch (EnrollmentAlreadyExists) {
-            throw new InvalidStudent(['enrollment' => 'Esta matrícula já está vinculada a outro cadastro.']);
         }
     }
 

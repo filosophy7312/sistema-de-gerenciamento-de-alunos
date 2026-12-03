@@ -12,7 +12,6 @@ final readonly class StudentController
 {
     private const DEFAULT_VALUES = [
         'name' => '',
-        'enrollment' => '',
         'email' => '',
         'class_name' => '',
         'status' => 'active',
@@ -42,11 +41,11 @@ final readonly class StudentController
 
         match ($action) {
             'list' => $this->index($query),
-            'new' => $this->form(self::DEFAULT_VALUES),
+            'new' => $this->form(self::DEFAULT_VALUES, requestKey: bin2hex(random_bytes(16))),
             'edit' => $this->edit($this->id($query)),
             'confirm' => $this->confirm($this->id($query)),
-            'create' => $this->save($body),
-            'update' => $this->save($body, $this->id($query)),
+            'create' => $this->register($body),
+            'update' => $this->update($body, $this->id($query)),
             'delete' => $this->delete($this->id($query)),
         };
     }
@@ -69,7 +68,13 @@ final readonly class StudentController
         ]);
     }
 
-    private function form(array $values, ?int $id = null, array $errors = []): void
+    private function form(
+        array $values,
+        ?int $id = null,
+        array $errors = [],
+        ?string $requestKey = null,
+        ?string $enrollment = null,
+    ): void
     {
         View::render('students/form', $id === null ? 'Novo aluno' : 'Editar aluno', [
             'values' => $values,
@@ -77,6 +82,8 @@ final readonly class StudentController
             'errors' => $errors,
             'statuses' => StudentService::STATUSES,
             'token' => $this->token(),
+            'requestKey' => $requestKey,
+            'enrollment' => $enrollment,
         ], $errors === [] ? 200 : 422);
     }
 
@@ -85,11 +92,10 @@ final readonly class StudentController
         $student = $this->students->get($id);
         $this->form([
             'name' => $student->name,
-            'enrollment' => $student->enrollment,
             'email' => $student->email,
             'class_name' => $student->className,
             'status' => $student->status,
-        ], $id);
+        ], $id, enrollment: $student->enrollment);
     }
 
     private function confirm(int $id): void
@@ -100,21 +106,47 @@ final readonly class StudentController
         ]);
     }
 
-    private function save(array $body, ?int $id = null): void
+    private function values(array $body): array
     {
         $values = [];
         foreach (array_keys(self::DEFAULT_VALUES) as $field) {
             $values[$field] = input($body, $field);
         }
+        return $values;
+    }
 
-        try {
-            $this->students->save($values, $id);
-        } catch (InvalidStudent $exception) {
-            $this->form($values, $id, $exception->errors);
+    private function register(array $body): void
+    {
+        $requestKey = input($body, 'request_key');
+        if (!preg_match('/\A[0-9a-f]{32}\z/', $requestKey)) {
+            View::problem(400, 'Formulário inválido', 'Abra um novo formulário de cadastro e tente novamente.');
             return;
         }
 
-        $this->redirect($id === null ? 'Cadastro realizado com sucesso.' : 'Alterações salvas com sucesso.');
+        $values = $this->values($body);
+        try {
+            $enrollment = $this->students->register($values, $requestKey);
+        } catch (InvalidStudent $exception) {
+            $this->form($values, errors: $exception->errors, requestKey: $requestKey);
+            return;
+        }
+
+        $this->redirect('Cadastro realizado com sucesso. Matrícula ' . $enrollment . '.');
+    }
+
+    private function update(array $body, int $id): void
+    {
+        $student = $this->students->get($id);
+        $values = $this->values($body);
+
+        try {
+            $this->students->update($student, $values);
+        } catch (InvalidStudent $exception) {
+            $this->form($values, $id, $exception->errors, enrollment: $student->enrollment);
+            return;
+        }
+
+        $this->redirect('Alterações salvas com sucesso.');
     }
 
     private function delete(int $id): void

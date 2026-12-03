@@ -64,27 +64,44 @@ final readonly class PdoStudentRepository implements StudentRepository
         return $row === false ? null : $this->hydrate($row);
     }
 
-    public function save(Student $student): void
+    public function create(Student $student, string $requestKey): string
     {
-        $parameters = [$student->name, $student->enrollment, $student->email, $student->className, $student->status];
-        $sql = 'INSERT INTO students (name, enrollment, email, class_name, status) VALUES (?, ?, ?, ?, ?)';
-
-        if ($student->id !== null) {
-            $sql = 'UPDATE students SET name = ?, enrollment = ?, email = ?, class_name = ?, status = ? WHERE id = ?';
-            $parameters[] = $student->id;
-        }
-
+        $this->connection->beginTransaction();
         try {
-            $statement = $this->connection->prepare($sql);
-            $statement->execute($parameters);
-        } catch (PDOException $exception) {
-            if ((int) ($exception->errorInfo[1] ?? 0) === 1062) {
+            $receipt = $this->connection->prepare('INSERT INTO student_registrations (request_key, enrollment) VALUES (?, ?)');
+            $receipt->execute([$requestKey, $student->enrollment]);
+            $statement = $this->connection->prepare(
+                'INSERT INTO students (name, enrollment, email, class_name, status) VALUES (?, ?, ?, ?, ?)'
+            );
+            $statement->execute([$student->name, $student->enrollment, $student->email, $student->className, $student->status]);
+            $this->connection->commit();
+
+            return $student->enrollment;
+        } catch (\Throwable $exception) {
+            if ($this->connection->inTransaction()) {
+                $this->connection->rollBack();
+            }
+            if ($exception instanceof PDOException && (int) ($exception->errorInfo[1] ?? 0) === 1062) {
+                $saved = $this->connection->prepare('SELECT enrollment FROM student_registrations WHERE request_key = ?');
+                $saved->execute([$requestKey]);
+                $enrollment = $saved->fetchColumn();
+                if ($enrollment !== false) {
+                    return $enrollment;
+                }
                 throw new EnrollmentAlreadyExists(previous: $exception);
             }
             throw $exception;
         }
+    }
 
-        if ($student->id !== null && $statement->rowCount() === 0) {
+    public function update(Student $student): void
+    {
+        $statement = $this->connection->prepare(
+            'UPDATE students SET name = ?, email = ?, class_name = ?, status = ? WHERE id = ?'
+        );
+        $statement->execute([$student->name, $student->email, $student->className, $student->status, $student->id]);
+
+        if ($statement->rowCount() === 0) {
             throw new StudentNotFound();
         }
     }

@@ -14,7 +14,9 @@ interface StudentRepository
 
     public function find(int $id): ?Student;
 
-    public function save(Student $student): void;
+    public function create(Student $student, string $requestKey): string;
+
+    public function update(Student $student): void;
 
     public function delete(int $id): bool;
 }

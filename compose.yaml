@@ -9,6 +9,20 @@ services:
       DB_USER: ${DB_USER:-caderno_app}
       DB_PASSWORD: ${DB_PASSWORD:-caderno_local}
     depends_on:
+      schema:
+        condition: service_completed_successfully
+
+  schema:
+    image: mysql:8.4
+    entrypoint: ["sh", "-ec"]
+    command: ['mysql --protocol=TCP -h db -u "$$MYSQL_USER" "$$MYSQL_DATABASE" < /schema.sql']
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-caderno}
+      MYSQL_USER: ${DB_USER:-caderno_app}
+      MYSQL_PWD: ${DB_PASSWORD:-caderno_local}
+    volumes:
+      - ./database/schema.sql:/schema.sql:ro
+    depends_on:
       db:
         condition: service_healthy
 
@@ -21,9 +35,8 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-caderno_root_local}
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" \"$$MYSQL_DATABASE\" -e 'SELECT 1 FROM students LIMIT 0'"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
       interval: 3s
       timeout: 5s
       retries: 20

@@ -8,8 +8,18 @@
     </header>
     <form class="panel editor" method="post" action="<?= e(url($id === null ? 'create' : 'update', $id)) ?>">
         <input type="hidden" name="csrf" value="<?= e($token) ?>">
+        <?php if ($requestKey !== null): ?>
+            <input type="hidden" name="request_key" value="<?= e($requestKey) ?>">
+        <?php endif; ?>
         <header class="panel-heading">
-            <div><h2>Dados do aluno</h2><p>Todos os campos são obrigatórios.</p></div>
+            <div>
+                <h2>Dados do aluno</h2>
+                <?php if ($enrollment === null): ?>
+                    <p>A matrícula será gerada automaticamente ao salvar.</p>
+                <?php else: ?>
+                    <p>Matrícula <strong><?= e($enrollment) ?></strong></p>
+                <?php endif; ?>
+            </div>
         </header>
         <?php if ($errors !== []): ?>
             <div role="alert" class="notice notice-error"><?= icon('alert') ?> Revise os campos indicados antes de salvar.</div>
@@ -17,7 +27,6 @@
         <div class="fields">
             <?php foreach ([
                 'name' => ['Nome completo', 'text', 'Beatriz Nunes', 120, 2],
-                'enrollment' => ['Matrícula', 'text', '2026-014', 24, 3],
                 'email' => ['E-mail', 'email', 'aluno@exemplo.com', 254, 1],
                 'class_name' => ['Turma', 'text', 'Desenvolvimento Web A', 60, 1],
             ] as $field => [$label, $type, $placeholder, $max, $min]): ?>
@@ -25,7 +34,7 @@
                     <label for="<?= e($field) ?>"><?= e($label) ?></label>
                     <input id="<?= e($field) ?>" name="<?= e($field) ?>" type="<?= e($type) ?>" value="<?= e($values[$field]) ?>"
                            placeholder="<?= e($placeholder) ?>" maxlength="<?= $max ?>" minlength="<?= $min ?>" required
-                        <?= $field === 'enrollment' ? 'pattern="[A-Za-z0-9\-]{3,24}" title="Use de 3 a 24 letras, números ou hífens."' : '' ?>
+                        <?= $field === 'email' ? 'pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Use o formato aluno@exemplo.com."' : '' ?>
                         <?= isset($errors[$field]) ? 'aria-invalid="true" aria-describedby="' . e($field) . '-error"' : '' ?>>
                     <?php if (isset($errors[$field])): ?>
                         <p class="field-error" id="<?= e($field) ?>-error"><?= e($errors[$field]) ?></p>
