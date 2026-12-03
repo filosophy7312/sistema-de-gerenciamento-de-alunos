@@ -100,7 +100,7 @@ SELECT id, enrollment, class_name, status FROM students ORDER BY id;
 
 ## Demonstração
 
-[Baixar o vídeo demonstrativo em MP4](https://raw.githubusercontent.com/filosophy7312/sistema-de-gerenciamento-de-alunos/main/docs/demonstracao.mp4). O vídeo tem narração em português, texto na tela e exemplos fictícios. Ele mostra o objetivo do sistema, o CRUD, a tabela no MySQL e a gravação de dados no código PHP.
+[Assistir ao vídeo demonstrativo do Caderno (MP4)](https://o6wufgwvdih1mch1.public.blob.vercel-storage.com/public/Caderno%20%5B2AB6E44%5D.mp4)
 
 <details>
 <summary>Roteiro para reproduzir o CRUD</summary>
