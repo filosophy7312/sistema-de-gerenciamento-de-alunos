@@ -18,7 +18,7 @@
 
 <img src="docs/interface.png" alt="Painel Caderno com cartões de resumo, busca, filtro de situação e lista de alunos fictícios">
 
-Projeto avaliativo de Desenvolvimento Web da EETEPA. O sistema cadastra, lista, edita e exclui alunos, com busca por nome, matrícula, e-mail ou turma e filtro por situação. A interface se adapta a telas pequenas e pede confirmação antes de excluir um cadastro.
+Projeto avaliativo de Desenvolvimento Web da EETEPA. O sistema cadastra, lista, edita e exclui alunos, com busca por nome, matrícula, e-mail ou turma e filtro por situação. A interface se adapta a telas pequenas e pede confirmação antes de excluir um cadastro. No cadastro, o navegador verifica o formato do e-mail, o PHP valida os dados e gera uma matrícula aleatória.
 
 ## Como rodar
 
@@ -37,7 +37,7 @@ Abra [o Caderno no navegador](http://127.0.0.1:8080). A lista começa vazia. Use
 
 Copie `.env.example` para `.env` se quiser personalizar a porta ou as credenciais do ambiente local. No PowerShell, use `Copy-Item .env.example .env`. Em Linux ou macOS, use `cp .env.example .env`. Se a porta 8080 estiver ocupada, defina `APP_PORT=8081` e execute novamente `docker compose up -d --build --wait`.
 
-Use `docker compose ps` para acompanhar os serviços e `docker compose logs web db` para consultar os logs. O Compose inicia o Apache quando o MySQL aceita uma consulta à tabela `students`. [Documentação do Docker Compose](https://docs.docker.com/compose/how-tos/startup-order/)
+Use `docker compose ps -a` para acompanhar os serviços e `docker compose logs web db schema` para consultar os logs. O Compose aguarda o MySQL, aplica o arquivo SQL com o serviço `schema` e inicia o Apache. O serviço `schema` encerra após aplicar o arquivo. [Documentação do Docker Compose](https://docs.docker.com/compose/how-tos/startup-order/)
 
 Use `docker compose down` para parar os containers e manter os cadastros no volume do MySQL. As credenciais e o banco inicial são configurados na criação de um volume novo. O projeto foi configurado para rodar na sua máquina, com acesso pelo endereço local.
 
@@ -70,15 +70,17 @@ No MVC, o **Model** reúne a entidade e as operações da aplicação, a **View*
 <summary>Entenda o fluxo de um cadastro</summary>
 
 1. O formulário envia um `POST`. O controlador verifica o token CSRF e coleta os campos.
-2. O serviço valida os dados e entrega a entidade `Student` ao repositório.
-3. O repositório usa `PDO::prepare` e executa o `INSERT` com os valores como parâmetros. O MySQL aplica a restrição de matrícula única.
-4. Após salvar, o controlador redireciona à lista com uma confirmação. Quando há erro de validação, o formulário mantém os campos preenchidos para correção.
+2. O serviço valida os dados, incluindo o formato do e-mail, e gera uma matrícula com `random_bytes`. Cada cadastro abre um formulário com uma chave de envio própria.
+3. O repositório usa consultas parametrizadas com PDO e grava o aluno e a chave de envio na mesma transação. O MySQL garante que as matrículas sejam únicas.
+4. Após salvar, o controlador redireciona à lista com a matrícula gerada. Quando há erro de validação, o formulário mantém os campos preenchidos e a mesma chave para que o usuário possa corrigir os dados.
+
+Reenviar o mesmo formulário de um cadastro bem-sucedido devolve a matrícula original. Abrir outro formulário inicia um novo cadastro. A matrícula aparece na edição como informação de consulta.
 
 </details>
 
 ## Banco de dados
 
-O Docker aplica o [arquivo SQL](database/schema.sql) ao criar o volume pela primeira vez. A tabela `students` usa `id` como chave primária e guarda `name`, `enrollment`, `email`, `class_name` e `status`. A coluna `enrollment` tem restrição de unicidade e `status` aceita os valores `active` e `inactive`.
+O Docker aplica o [arquivo SQL](database/schema.sql) durante a inicialização, preservando os cadastros existentes. A tabela `students` usa `id` como chave primária e guarda `name`, `enrollment`, `email`, `class_name` e `status`. A coluna `enrollment` tem restrição de unicidade e `status` aceita os valores `active` e `inactive`. A tabela `student_registrations` guarda a chave do envio e a matrícula para que uma repetição funcione mesmo após a exclusão do cadastro.
 
 <details>
 <summary>Consultar a tabela pelo terminal</summary>
@@ -103,7 +105,7 @@ SELECT id, enrollment, class_name, status FROM students ORDER BY id;
 <details>
 <summary>Roteiro para reproduzir o CRUD</summary>
 
-1. Clique em **Novo aluno** e salve `Helena Ávila`, matrícula `WEB-027`, e-mail `helena@example.com` e turma `Desenvolvimento Web A`.
+1. Clique em **Novo aluno** e salve `Helena Ávila`, e-mail `helena@example.com` e turma `Desenvolvimento Web A`. Confira a matrícula gerada na confirmação.
 2. Busque por `helena avila` e confirme que o registro aparece.
 3. Clique no lápis, altere a turma para `Desenvolvimento Web B`, mude a situação para **Inativo** e salve.
 4. Clique na lixeira. Use **Cancelar** para verificar que o cadastro permanece, depois volte e confirme **Excluir cadastro**.
