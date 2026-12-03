@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Caderno\Presentation;
 
+use Caderno\Application\EnrollmentCapacityReached;
 use Caderno\Application\InvalidStudent;
 use Caderno\Application\StudentService;
 use Caderno\Domain\StudentNotFound;
@@ -128,6 +129,9 @@ final readonly class StudentController
             $enrollment = $this->students->register($values, $requestKey);
         } catch (InvalidStudent $exception) {
             $this->form($values, errors: $exception->errors, requestKey: $requestKey);
+            return;
+        } catch (EnrollmentCapacityReached) {
+            View::problem(409, 'Limite de matrículas atingido', 'Todos os números de matrícula deste ano já foram utilizados.');
             return;
         }
 

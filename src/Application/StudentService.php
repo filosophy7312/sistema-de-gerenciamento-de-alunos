@@ -8,7 +8,10 @@ use Caderno\Domain\EnrollmentAlreadyExists;
 use Caderno\Domain\Student;
 use Caderno\Domain\StudentNotFound;
 use Caderno\Domain\StudentRepository;
-use RuntimeException;
+use DateTimeImmutable;
+use DateTimeZone;
+use Random\Engine\Secure;
+use Random\Randomizer;
 
 final readonly class StudentService
 {
@@ -35,8 +38,11 @@ final readonly class StudentService
     {
         $this->validate($values);
 
-        for ($attempt = 0; $attempt < 5; $attempt++) {
-            $enrollment = 'ALU-' . strtoupper(bin2hex(random_bytes(8)));
+        $year = (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y');
+        $suffixes = (new Randomizer(new Secure()))->shuffleArray(range(1, 999));
+
+        foreach ($suffixes as $suffix) {
+            $enrollment = sprintf('%s-%03d', $year, $suffix);
             $student = $this->student($values, $enrollment);
             try {
                 return $this->repository->create($student, $requestKey);
@@ -45,7 +51,7 @@ final readonly class StudentService
             }
         }
 
-        throw new RuntimeException('Não foi possível gerar uma matrícula disponível.');
+        throw new EnrollmentCapacityReached();
     }
 
     public function update(Student $student, array $values): void
