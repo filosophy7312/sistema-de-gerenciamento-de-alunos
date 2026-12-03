@@ -70,11 +70,11 @@ No MVC, o **Model** reúne a entidade e as operações da aplicação, a **View*
 <summary>Entenda o fluxo de um cadastro</summary>
 
 1. O formulário envia um `POST`. O controlador verifica o token CSRF e coleta os campos.
-2. O serviço valida os dados, incluindo o formato do e-mail, e gera uma matrícula com `random_bytes`. Cada cadastro abre um formulário com uma chave de envio própria.
+2. O serviço valida os dados, incluindo o formato do e-mail, e sorteia uma matrícula no formato `AAAA-NNN`, como `2026-014`. O ano usa o horário de Brasília e os três dígitos vão de `001` a `999`. Cada cadastro abre um formulário com uma chave de envio própria.
 3. O repositório usa consultas parametrizadas com PDO e grava o aluno e a chave de envio na mesma transação. O MySQL garante que as matrículas sejam únicas.
 4. Após salvar, o controlador redireciona à lista com a matrícula gerada. Quando há erro de validação, o formulário mantém os campos preenchidos e a mesma chave para que o usuário possa corrigir os dados.
 
-Reenviar o mesmo formulário de um cadastro bem-sucedido devolve a matrícula original. Abrir outro formulário inicia um novo cadastro. A matrícula aparece na edição como informação de consulta.
+Reenviar o mesmo formulário de um cadastro bem-sucedido devolve a matrícula original. Abrir outro formulário inicia um novo cadastro. A matrícula aparece na edição como informação de consulta. O formato vale para novos cadastros e comporta até 999 números por ano. As matrículas já emitidas continuam reservadas após a exclusão.
 
 </details>
 
