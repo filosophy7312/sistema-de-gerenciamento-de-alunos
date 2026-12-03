@@ -1,0 +1,33 @@
+services:
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-caderno}
+      DB_USER: ${DB_USER:-caderno_app}
+      DB_PASSWORD: ${DB_PASSWORD:-caderno_local}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-caderno}
+      MYSQL_USER: ${DB_USER:-caderno_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-caderno_local}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-caderno_root_local}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" \"$$MYSQL_DATABASE\" -e 'SELECT 1 FROM students LIMIT 0'"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+volumes:
+  mysql_data:
